@@ -1,5 +1,6 @@
 import os
 from flask import Flask, jsonify
+from flask_cors import CORS
 from dotenv import load_dotenv
 from pymongo.errors import PyMongoError
 from flasgger import Swagger
@@ -9,12 +10,24 @@ from routes.docentes import docentes_bp
 from routes.horarios import horarios_bp
 from routes.auditorios import auditorios_bp
 from routes.materias import materias_bp
+from routes.admin import admin_bp
 
 load_dotenv()
 
 
 def create_app(config_name: str = "development") -> Flask:
     app = Flask(__name__)
+
+    # CORS: permite que el frontend (Angular) consuma la API desde otro origen.
+    # En desarrollo se acepta cualquier puerto de localhost/127.0.0.1 (Angular
+    # puede arrancar en un puerto distinto a 4200). En producción, define los
+    # orígenes exactos en la variable de entorno CORS_ORIGINS (separados por comas).
+    cors_origins = os.getenv("CORS_ORIGINS")
+    if cors_origins:
+        origins = [o.strip() for o in cors_origins.split(",")]
+    else:
+        origins = [r"http://localhost:\d+", r"http://127\.0\.0\.1:\d+"]
+    CORS(app, resources={r"/*": {"origins": origins}})
 
     if config_name == "production":
         from config import ProductionConfig
@@ -49,6 +62,7 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(horarios_bp)
     app.register_blueprint(auditorios_bp)
     app.register_blueprint(materias_bp)
+    app.register_blueprint(admin_bp)
 
     @app.errorhandler(400)
     def bad_request(error):
