@@ -1,0 +1,836 @@
+swagger: "2.0"
+info:
+  title: Asistente Académico API
+  description: API REST para el asistente virtual universitario. Permite consultar horarios, docentes, auditorios y materias, e interactuar con el asistente IA.
+  version: "1.0.0"
+host: "127.0.0.1:5000"
+basePath: "/"
+consumes:
+  - application/json
+produces:
+  - application/json
+
+securityDefinitions:
+  BearerAuth:
+    type: apiKey
+    in: header
+    name: Authorization
+    description: "Token JWT. Formato: Bearer &lt;token&gt;"
+
+tags:
+  - name: Auth
+    description: Registro e inicio de sesión
+  - name: Chat
+    description: Interacción con el asistente IA (requiere token). Incluye memoria de corto y largo plazo.
+  - name: Docentes
+    description: Gestión de docentes
+  - name: Horarios
+    description: Gestión de horarios de clases
+  - name: Auditorios
+    description: Gestión de auditorios
+  - name: Materias
+    description: Gestión de materias
+
+definitions:
+  Docente:
+    type: object
+    properties:
+      _id:
+        type: string
+        example: "64abc123def456"
+      nombre:
+        type: string
+        example: "Juan Pérez"
+      correo:
+        type: string
+        example: "juan.perez@universidad.edu.co"
+      departamento:
+        type: string
+        example: "Ingeniería de Sistemas"
+
+  DocenteInput:
+    type: object
+    required:
+      - nombre
+      - correo
+      - departamento
+    properties:
+      nombre:
+        type: string
+        example: "Juan Pérez"
+      correo:
+        type: string
+        example: "juan.perez@universidad.edu.co"
+      departamento:
+        type: string
+        example: "Ingeniería de Sistemas"
+
+  Horario:
+    type: object
+    properties:
+      _id:
+        type: string
+        example: "64abc123def456"
+      docente_id:
+        type: string
+        example: "64abc123def456"
+      materia_id:
+        type: string
+        example: "64abc123def456"
+      dia:
+        type: string
+        example: "lunes"
+      hora_inicio:
+        type: string
+        example: "08:00"
+      hora_fin:
+        type: string
+        example: "10:00"
+      aula:
+        type: string
+        example: "B203"
+      docente:
+        $ref: "#/definitions/Docente"
+      materia:
+        $ref: "#/definitions/Materia"
+
+  HorarioInput:
+    type: object
+    required:
+      - docente_id
+      - materia_id
+      - dia
+      - hora_inicio
+      - hora_fin
+      - aula
+    properties:
+      docente_id:
+        type: string
+        example: "64abc123def456"
+      materia_id:
+        type: string
+        example: "64abc123def456"
+      dia:
+        type: string
+        example: "lunes"
+      hora_inicio:
+        type: string
+        example: "08:00"
+      hora_fin:
+        type: string
+        example: "10:00"
+      aula:
+        type: string
+        example: "B203"
+
+  Auditorio:
+    type: object
+    properties:
+      _id:
+        type: string
+        example: "64abc123def456"
+      nombre:
+        type: string
+        example: "Auditorio Principal"
+      capacidad:
+        type: integer
+        example: 150
+      videobeam:
+        type: boolean
+        example: true
+      aire:
+        type: boolean
+        example: true
+
+  AuditorioInput:
+    type: object
+    required:
+      - nombre
+      - capacidad
+      - videobeam
+      - aire
+    properties:
+      nombre:
+        type: string
+        example: "Auditorio Principal"
+      capacidad:
+        type: integer
+        example: 150
+      videobeam:
+        type: boolean
+        example: true
+      aire:
+        type: boolean
+        example: true
+
+  Materia:
+    type: object
+    properties:
+      _id:
+        type: string
+        example: "64abc123def456"
+      nombre:
+        type: string
+        example: "Redes de Computadores"
+      codigo:
+        type: string
+        example: "ISI-301"
+      programa:
+        type: string
+        example: "Ingeniería de Sistemas"
+
+  MateriaInput:
+    type: object
+    required:
+      - nombre
+      - codigo
+      - programa
+    properties:
+      nombre:
+        type: string
+        example: "Redes de Computadores"
+      codigo:
+        type: string
+        example: "ISI-301"
+      programa:
+        type: string
+        example: "Ingeniería de Sistemas"
+
+  ChatInput:
+    type: object
+    required:
+      - message
+    properties:
+      message:
+        type: string
+        example: "¿El profesor de Redes tiene clase hoy?"
+
+  ChatResponse:
+    type: object
+    properties:
+      response:
+        type: string
+        example: "Sí. El profesor Juan Pérez tiene clase hoy de 8:00 a 10:00 en el aula B203."
+
+  Error:
+    type: object
+    properties:
+      error:
+        type: string
+        example: "Recurso no encontrado"
+
+  LoginInput:
+    type: object
+    required:
+      - correo
+      - password
+    properties:
+      correo:
+        type: string
+        example: "admin@universidad.edu.co"
+      password:
+        type: string
+        example: "secreto123"
+
+  RegisterInput:
+    type: object
+    required:
+      - nombre
+      - correo
+      - password
+    properties:
+      nombre:
+        type: string
+        example: "Brian Riofrío"
+      correo:
+        type: string
+        example: "brian@universidad.edu.co"
+      password:
+        type: string
+        example: "secreto123"
+      rol:
+        type: string
+        enum: [admin, usuario]
+        example: "usuario"
+
+  AuthResponse:
+    type: object
+    properties:
+      token:
+        type: string
+        example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      usuario:
+        type: object
+        properties:
+          id:
+            type: string
+          nombre:
+            type: string
+          correo:
+            type: string
+          rol:
+            type: string
+
+paths:
+  # ─── AUTH ───────────────────────────────────────────────
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Registrar un nuevo usuario
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/RegisterInput"
+      responses:
+        201:
+          description: Usuario registrado
+          schema:
+            $ref: "#/definitions/AuthResponse"
+        400:
+          description: Datos inválidos
+          schema:
+            $ref: "#/definitions/Error"
+        409:
+          description: El correo ya está registrado
+          schema:
+            $ref: "#/definitions/Error"
+
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Iniciar sesión
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/LoginInput"
+      responses:
+        200:
+          description: Login exitoso — devuelve el token JWT
+          schema:
+            $ref: "#/definitions/AuthResponse"
+        401:
+          description: Credenciales incorrectas
+          schema:
+            $ref: "#/definitions/Error"
+
+  # ─── CHAT ───────────────────────────────────────────────
+  /chat/sesion:
+    delete:
+      tags:
+        - Chat
+      summary: Cerrar sesión activa (reinicia memoria corta)
+      security:
+        - BearerAuth: []
+      responses:
+        200:
+          description: Sesión cerrada
+        401:
+          description: Token requerido
+
+  /chat/memoria:
+    get:
+      tags:
+        - Chat
+      summary: Ver memoria a largo plazo del usuario
+      security:
+        - BearerAuth: []
+      responses:
+        200:
+          description: Contenido de la memoria
+          schema:
+            type: object
+            properties:
+              memoria:
+                type: string
+                example: "El usuario estudia Ingeniería de Sistemas..."
+        401:
+          description: Token requerido
+    delete:
+      tags:
+        - Chat
+      summary: Borrar memoria a largo plazo del usuario
+      security:
+        - BearerAuth: []
+      responses:
+        200:
+          description: Memoria eliminada
+        401:
+          description: Token requerido
+
+  /chat/:
+    post:
+      tags:
+        - Chat
+      summary: Consultar al asistente IA
+      description: Envía una pregunta en lenguaje natural. Requiere token JWT. El asistente prioriza la información de la base de datos antes de usar IA.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/ChatInput"
+      responses:
+        200:
+          description: Respuesta del asistente
+          schema:
+            $ref: "#/definitions/ChatResponse"
+        400:
+          description: Mensaje faltante o vacío
+          schema:
+            $ref: "#/definitions/Error"
+        500:
+          description: Error interno
+          schema:
+            $ref: "#/definitions/Error"
+
+  # ─── DOCENTES ───────────────────────────────────────────
+  /docentes/:
+    get:
+      tags:
+        - Docentes
+      summary: Listar todos los docentes
+      responses:
+        200:
+          description: Lista de docentes
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Docente"
+    post:
+      tags:
+        - Docentes
+      summary: Crear un docente
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/DocenteInput"
+      responses:
+        201:
+          description: Docente creado
+          schema:
+            $ref: "#/definitions/Docente"
+        400:
+          description: Campos faltantes o correo inválido
+          schema:
+            $ref: "#/definitions/Error"
+
+  /docentes/{docente_id}:
+    get:
+      tags:
+        - Docentes
+      summary: Obtener un docente por ID
+      parameters:
+        - in: path
+          name: docente_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Docente encontrado
+          schema:
+            $ref: "#/definitions/Docente"
+        404:
+          description: Docente no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+    put:
+      tags:
+        - Docentes
+      summary: Actualizar un docente
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: docente_id
+          required: true
+          type: string
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/DocenteInput"
+      responses:
+        200:
+          description: Docente actualizado
+          schema:
+            $ref: "#/definitions/Docente"
+        404:
+          description: Docente no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+    delete:
+      tags:
+        - Docentes
+      summary: Eliminar un docente
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: docente_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Docente eliminado
+        404:
+          description: Docente no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+
+  /docentes/{docente_id}/horarios:
+    get:
+      tags:
+        - Docentes
+      summary: Obtener horarios de un docente
+      parameters:
+        - in: path
+          name: docente_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Horarios del docente
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Horario"
+        404:
+          description: Docente no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+
+  # ─── HORARIOS ───────────────────────────────────────────
+  /horarios/:
+    get:
+      tags:
+        - Horarios
+      summary: Listar horarios
+      description: Filtra por día y/o materia mediante query params.
+      parameters:
+        - in: query
+          name: dia
+          type: string
+          description: "Día de la semana (ej: lunes)"
+          example: lunes
+        - in: query
+          name: materia_id
+          type: string
+          description: "ID de la materia"
+          example: "64abc123def456"
+      responses:
+        200:
+          description: Lista de horarios
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Horario"
+    post:
+      tags:
+        - Horarios
+      summary: Crear un horario
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/HorarioInput"
+      responses:
+        201:
+          description: Horario creado
+          schema:
+            $ref: "#/definitions/Horario"
+        400:
+          description: Campos faltantes
+          schema:
+            $ref: "#/definitions/Error"
+
+  /horarios/{horario_id}:
+    get:
+      tags:
+        - Horarios
+      summary: Obtener un horario por ID
+      parameters:
+        - in: path
+          name: horario_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Horario encontrado
+          schema:
+            $ref: "#/definitions/Horario"
+        404:
+          description: Horario no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+    put:
+      tags:
+        - Horarios
+      summary: Actualizar un horario
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: horario_id
+          required: true
+          type: string
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/HorarioInput"
+      responses:
+        200:
+          description: Horario actualizado
+          schema:
+            $ref: "#/definitions/Horario"
+        404:
+          description: Horario no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+    delete:
+      tags:
+        - Horarios
+      summary: Eliminar un horario
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: horario_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Horario eliminado
+        404:
+          description: Horario no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+
+  # ─── AUDITORIOS ─────────────────────────────────────────
+  /auditorios/:
+    get:
+      tags:
+        - Auditorios
+      summary: Listar auditorios
+      description: Filtra por disponibilidad de videobeam y/o aire acondicionado.
+      parameters:
+        - in: query
+          name: videobeam
+          type: string
+          enum: [true, false]
+          description: Filtrar por videobeam
+        - in: query
+          name: aire
+          type: string
+          enum: [true, false]
+          description: Filtrar por aire acondicionado
+      responses:
+        200:
+          description: Lista de auditorios
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Auditorio"
+    post:
+      tags:
+        - Auditorios
+      summary: Crear un auditorio
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/AuditorioInput"
+      responses:
+        201:
+          description: Auditorio creado
+          schema:
+            $ref: "#/definitions/Auditorio"
+        400:
+          description: Campos faltantes
+          schema:
+            $ref: "#/definitions/Error"
+
+  /auditorios/{auditorio_id}:
+    get:
+      tags:
+        - Auditorios
+      summary: Obtener un auditorio por ID
+      parameters:
+        - in: path
+          name: auditorio_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Auditorio encontrado
+          schema:
+            $ref: "#/definitions/Auditorio"
+        404:
+          description: Auditorio no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+    put:
+      tags:
+        - Auditorios
+      summary: Actualizar un auditorio
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: auditorio_id
+          required: true
+          type: string
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/AuditorioInput"
+      responses:
+        200:
+          description: Auditorio actualizado
+          schema:
+            $ref: "#/definitions/Auditorio"
+        404:
+          description: Auditorio no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+    delete:
+      tags:
+        - Auditorios
+      summary: Eliminar un auditorio
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: auditorio_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Auditorio eliminado
+        404:
+          description: Auditorio no encontrado
+          schema:
+            $ref: "#/definitions/Error"
+
+  # ─── MATERIAS ───────────────────────────────────────────
+  /materias/:
+    get:
+      tags:
+        - Materias
+      summary: Listar materias
+      parameters:
+        - in: query
+          name: programa
+          type: string
+          description: "Filtrar por programa académico"
+          example: Sistemas
+      responses:
+        200:
+          description: Lista de materias
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Materia"
+    post:
+      tags:
+        - Materias
+      summary: Crear una materia
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/MateriaInput"
+      responses:
+        201:
+          description: Materia creada
+          schema:
+            $ref: "#/definitions/Materia"
+        400:
+          description: Campos faltantes
+          schema:
+            $ref: "#/definitions/Error"
+
+  /materias/{materia_id}:
+    get:
+      tags:
+        - Materias
+      summary: Obtener una materia por ID
+      parameters:
+        - in: path
+          name: materia_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Materia encontrada
+          schema:
+            $ref: "#/definitions/Materia"
+        404:
+          description: Materia no encontrada
+          schema:
+            $ref: "#/definitions/Error"
+    put:
+      tags:
+        - Materias
+      summary: Actualizar una materia
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: materia_id
+          required: true
+          type: string
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/MateriaInput"
+      responses:
+        200:
+          description: Materia actualizada
+          schema:
+            $ref: "#/definitions/Materia"
+        404:
+          description: Materia no encontrada
+          schema:
+            $ref: "#/definitions/Error"
+    delete:
+      tags:
+        - Materias
+      summary: Eliminar una materia
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: materia_id
+          required: true
+          type: string
+      responses:
+        200:
+          description: Materia eliminada
+        404:
+          description: Materia no encontrada
+          schema:
+            $ref: "#/definitions/Error"
