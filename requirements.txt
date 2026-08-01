@@ -6,3 +6,4 @@ anthropic[bedrock]==0.51.0
 flasgger==0.9.7.1
 PyJWT==2.13.0
 bcrypt==5.0.0
+cryptography==50.0.0

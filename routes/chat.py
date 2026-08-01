@@ -1,7 +1,8 @@
+import json
 import logging
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify, g, Response, stream_with_context
 from services import horarios_service, docentes_service, auditorios_service, materias_service
-from services.ai_service import ask_claude
+from services.ai_service import ask_claude, ask_claude_stream
 from services import sesiones_service, memoria_service
 from utils.validators import validate_json
 from utils.auth_middleware import require_token
@@ -27,6 +28,14 @@ def _build_context() -> str:
 @require_token
 @validate_json("message")
 def chat():
+    """
+    Endpoint de chat con streaming via Server-Sent Events (SSE).
+
+    El cliente debe leer el stream con EventSource o fetch+ReadableStream.
+    Cada chunk llega como: data: {"chunk": "texto"}\n\n
+    Al finalizar llega: data: {"done": true}\n\n
+    En caso de error llega: data: {"error": "mensaje"}\n\n
+    """
     body = request.get_json()
     user_message: str = body["message"].strip()
     if not user_message:
@@ -34,41 +43,53 @@ def chat():
 
     usuario_id = g.usuario["sub"]
 
+    # Preparar contexto antes de iniciar el stream
     try:
-        # 1. Obtener o crear sesión activa (memoria corta)
         sesion = sesiones_service.obtener_o_crear_sesion(usuario_id)
         sesion_id = sesion["_id"]
-
-        # 2. Recuperar historial de la sesión
         historial = sesiones_service.obtener_historial(sesion_id)
-
-        # 3. Recuperar memoria larga del usuario
         memoria_larga = memoria_service.obtener_memoria(usuario_id)
-
-        # 4. Construir contexto de BD
         context = _build_context()
-
-        # 5. Consultar a Claude con todo el contexto
-        respuesta = ask_claude(
-            user_message=user_message,
-            context=context,
-            historial=historial,
-            memoria_larga=memoria_larga,
-        )
-
-        # 6. Guardar ambos mensajes en la sesión
-        sesiones_service.agregar_mensaje(sesion_id, "user", user_message)
-        sesiones_service.agregar_mensaje(sesion_id, "assistant", respuesta)
-
-        # 7. Actualizar memoria larga si hay suficientes mensajes
-        historial_actualizado = sesiones_service.obtener_historial(sesion_id)
-        memoria_service.actualizar_memoria_desde_sesion(usuario_id, historial_actualizado)
-
-        return jsonify({"response": respuesta}), 200
-
     except Exception as e:
-        logger.error("Error en /chat: %s", e)
+        logger.error("Error preparando contexto para /chat: %s", e)
         return jsonify({"error": "Error interno del servidor"}), 500
+
+    def generate():
+        respuesta_completa = []
+
+        try:
+            for chunk in ask_claude_stream(
+                user_message=user_message,
+                context=context,
+                historial=historial,
+                memoria_larga=memoria_larga,
+            ):
+                respuesta_completa.append(chunk)
+                yield f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
+
+            # Guardar la conversación una vez completo el stream
+            respuesta_final = "".join(respuesta_completa)
+            sesiones_service.agregar_mensaje(sesion_id, "user", user_message)
+            sesiones_service.agregar_mensaje(sesion_id, "assistant", respuesta_final)
+
+            # Actualizar memoria larga
+            historial_actualizado = sesiones_service.obtener_historial(sesion_id)
+            memoria_service.actualizar_memoria_desde_sesion(usuario_id, historial_actualizado)
+
+            yield f"data: {json.dumps({'done': True})}\n\n"
+
+        except Exception as e:
+            logger.error("Error en stream de /chat: %s", e)
+            yield f"data: {json.dumps({'error': 'Error interno del servidor'})}\n\n"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",  # desactiva buffering en Nginx
+        },
+    )
 
 
 @chat_bp.delete("/sesion")
@@ -85,7 +106,7 @@ def cerrar_sesion():
 def borrar_memoria():
     """Elimina la memoria a largo plazo del usuario."""
     usuario_id = g.usuario["sub"]
-    get_db = __import__("database.connection", fromlist=["get_db"]).get_db
+    from database.connection import get_db
     get_db()["memorias"].delete_one({"usuario_id": usuario_id})
     return jsonify({"message": "Memoria eliminada correctamente"}), 200
 

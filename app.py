@@ -11,6 +11,7 @@ from routes.horarios import horarios_bp
 from routes.auditorios import auditorios_bp
 from routes.materias import materias_bp
 from routes.admin import admin_bp
+from routes.conversaciones import conversaciones_bp
 
 load_dotenv()
 
@@ -63,6 +64,7 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(auditorios_bp)
     app.register_blueprint(materias_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(conversaciones_bp)
 
     @app.errorhandler(400)
     def bad_request(error):

@@ -1,4 +1,5 @@
 import logging
+from typing import Generator
 import anthropic
 from config import Config
 from utils.prompts import build_system_prompt
@@ -25,14 +26,10 @@ def ask_claude(
     historial: list[dict] | None = None,
     memoria_larga: str = "",
 ) -> str:
-    """
-    Consulta a Claude con el mensaje del usuario, contexto de la BD,
-    historial de la sesión actual y memoria a largo plazo.
-    """
+    """Consulta a Claude y devuelve la respuesta completa (sin streaming).
+    Usado internamente para generar resúmenes de memoria."""
     try:
         system_prompt = build_system_prompt(context, memoria_larga)
-
-        # Construir mensajes: historial previo + mensaje actual
         mensajes = list(historial or [])
         mensajes.append({"role": "user", "content": user_message})
 
@@ -48,8 +45,29 @@ def ask_claude(
         raise
 
 
+def ask_claude_stream(
+    user_message: str,
+    context: str = "",
+    historial: list[dict] | None = None,
+    memoria_larga: str = "",
+) -> Generator[str, None, None]:
+    """Consulta a Claude con streaming. Devuelve un generador de chunks de texto."""
+    system_prompt = build_system_prompt(context, memoria_larga)
+    mensajes = list(historial or [])
+    mensajes.append({"role": "user", "content": user_message})
+
+    with _get_client().messages.stream(
+        model="us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        max_tokens=1024,
+        system=system_prompt,
+        messages=mensajes,
+    ) as stream:
+        for text in stream.text_stream:
+            yield text
+
+
 def ask_claude_raw(prompt: str) -> str:
-    """Consulta a Claude con un prompt simple, sin contexto de BD ni historial.
+    """Consulta a Claude con un prompt simple, sin contexto ni historial.
     Usado internamente para generar resúmenes de memoria."""
     try:
         message = _get_client().messages.create(
