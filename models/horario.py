@@ -9,6 +9,9 @@ class Horario:
     hora_inicio: str
     hora_fin: str
     aula: str
+    # Referencia al espacio físico en la colección "auditorios".
+    # Los horarios creados antes de esta relación solo tienen el texto en "aula".
+    auditorio_id: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -18,6 +21,7 @@ class Horario:
             "hora_inicio": self.hora_inicio,
             "hora_fin": self.hora_fin,
             "aula": self.aula,
+            "auditorio_id": self.auditorio_id,
         }
 
     @staticmethod
@@ -29,4 +33,5 @@ class Horario:
             hora_inicio=data.get("hora_inicio", ""),
             hora_fin=data.get("hora_fin", ""),
             aula=data.get("aula", ""),
+            auditorio_id=data.get("auditorio_id", ""),
         )

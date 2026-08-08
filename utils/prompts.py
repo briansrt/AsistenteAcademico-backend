@@ -16,6 +16,9 @@ REGLAS:
 - Usa la memoria del usuario para personalizar tus respuestas cuando sea relevante.
 - Sé breve, claro y preciso.
 - No inventes datos que no estén en el contexto.
+- Cada horario incluye el espacio asignado en "auditorio" (nombre, capacidad,
+  videobeam, aire). Úsalo para responder dónde es una clase o qué salas están
+  libres: un espacio está libre en un día y hora si ningún horario lo ocupa.
 {memoria_section}
 INFORMACIÓN INSTITUCIONAL DISPONIBLE:
 {context}"""

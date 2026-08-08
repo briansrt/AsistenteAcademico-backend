@@ -54,6 +54,13 @@ def chat():
         logger.error("Error preparando contexto para /chat: %s", e)
         return jsonify({"error": "Error interno del servidor"}), 500
 
+    # El mensaje del usuario se guarda ANTES de abrir el stream: si el cliente
+    # cierra la pestaña a mitad de la respuesta, la pregunta no se pierde.
+    try:
+        sesiones_service.agregar_mensaje(sesion_id, "user", user_message)
+    except Exception as e:
+        logger.error("No se pudo guardar el mensaje del usuario: %s", e)
+
     def generate():
         respuesta_completa = []
 
@@ -67,9 +74,7 @@ def chat():
                 respuesta_completa.append(chunk)
                 yield f"data: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
 
-            # Guardar la conversación una vez completo el stream
             respuesta_final = "".join(respuesta_completa)
-            sesiones_service.agregar_mensaje(sesion_id, "user", user_message)
             sesiones_service.agregar_mensaje(sesion_id, "assistant", respuesta_final)
 
             # Actualizar memoria larga
@@ -77,6 +82,17 @@ def chat():
             memoria_service.actualizar_memoria_desde_sesion(usuario_id, historial_actualizado)
 
             yield f"data: {json.dumps({'done': True})}\n\n"
+
+        except GeneratorExit:
+            # El cliente cortó la conexión: se guarda lo recibido hasta ahora
+            # para que la respuesta parcial no desaparezca.
+            parcial = "".join(respuesta_completa)
+            if parcial:
+                try:
+                    sesiones_service.agregar_mensaje(sesion_id, "assistant", parcial)
+                except Exception as e:
+                    logger.error("No se pudo guardar la respuesta parcial: %s", e)
+            raise
 
         except Exception as e:
             logger.error("Error en stream de /chat: %s", e)

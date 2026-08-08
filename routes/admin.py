@@ -1,7 +1,7 @@
 import logging
 from flask import Blueprint, jsonify
 
-from services import metrics_service
+from services import metrics_service, rankings_service
 from utils.auth_middleware import require_admin
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -27,3 +27,31 @@ def horarios_por_dia():
 def materias_por_programa():
     """Distribución de materias por programa académico."""
     return jsonify(metrics_service.get_materias_por_programa()), 200
+
+
+@admin_bp.get("/metrics/temas-consultados")
+@require_admin
+def temas_consultados():
+    """Ranking de temas más consultados en el chat (agrupado, sin texto literal)."""
+    return jsonify(rankings_service.get_temas_consultados()), 200
+
+
+@admin_bp.get("/metrics/catalogo-mas-buscado")
+@require_admin
+def catalogo_mas_buscado():
+    """Docentes y materias que más aparecen en las consultas."""
+    return jsonify(rankings_service.get_catalogo_mas_buscado()), 200
+
+
+@admin_bp.get("/metrics/usuarios-activos")
+@require_admin
+def usuarios_activos():
+    """Ranking de usuarios que más usan el asistente."""
+    return jsonify(rankings_service.get_usuarios_activos()), 200
+
+
+@admin_bp.get("/metrics/actividad-reciente")
+@require_admin
+def actividad_reciente():
+    """Mensajes por día en las últimas dos semanas."""
+    return jsonify(rankings_service.get_actividad_reciente()), 200

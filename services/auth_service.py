@@ -53,6 +53,65 @@ def register(nombre: str, correo: str, password: str, rol: str = "usuario") -> d
     return data
 
 
+def obtener_perfil(usuario_id: str) -> dict | None:
+    """Devuelve los datos públicos del usuario (sin el hash de la contraseña)."""
+    from bson import ObjectId
+    try:
+        usuario = _col().find_one(
+            {"_id": ObjectId(usuario_id)}, {"password_hash": 0}
+        )
+    except Exception:
+        return None
+    if not usuario:
+        return None
+    return {
+        "id": str(usuario["_id"]),
+        "nombre": usuario["nombre"],
+        "correo": usuario["correo"],
+        "rol": usuario["rol"],
+    }
+
+
+def actualizar_perfil(usuario_id: str, nombre: str) -> dict | None:
+    """Actualiza el nombre del usuario. El correo y el rol no son editables."""
+    from bson import ObjectId
+    try:
+        resultado = _col().update_one(
+            {"_id": ObjectId(usuario_id)}, {"$set": {"nombre": nombre}}
+        )
+    except Exception:
+        return None
+    if resultado.matched_count == 0:
+        return None
+    return obtener_perfil(usuario_id)
+
+
+def cambiar_password(usuario_id: str, password_actual: str, password_nueva: str) -> str | None:
+    """Cambia la contraseña verificando primero la actual.
+
+    Devuelve None si todo fue bien, o un mensaje de error describiendo el fallo.
+    """
+    from bson import ObjectId
+    try:
+        usuario = _col().find_one({"_id": ObjectId(usuario_id)})
+    except Exception:
+        return "Usuario inválido"
+    if not usuario:
+        return "Usuario no encontrado"
+
+    if not verify_password(password_actual, usuario["password_hash"]):
+        return "La contraseña actual no es correcta"
+
+    if verify_password(password_nueva, usuario["password_hash"]):
+        return "La nueva contraseña debe ser distinta de la actual"
+
+    _col().update_one(
+        {"_id": usuario["_id"]},
+        {"$set": {"password_hash": hash_password(password_nueva)}},
+    )
+    return None
+
+
 def login(correo: str, password: str) -> dict | None:
     usuario = _col().find_one({"correo": correo})
     if not usuario:
